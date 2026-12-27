@@ -58,7 +58,7 @@ jobs:
         run: pip install bandit
 
       - name: Run Bandit (Python SAST)
-        run: bandit -r app/ -c "bandit.yml" || echo "Bandit found issues but continuing for demo purposes"
+        run: bandit -r app/
 
       - name: Run Trivy vulnerability scanner (FS scan)
         uses: aquasecurity/trivy-action@v0.35.0
