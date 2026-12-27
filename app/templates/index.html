@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DevSecOps Platform | Next-Gen Security</title>
+    <title>Flask DevSecOps Demo</title>
     <!-- Modern Web Typography: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,25 +18,24 @@
     <nav class="navbar">
         <div class="logo">
             <span class="logo-icon"></span>
-            ShieldCore
+            Flask DevSecOps Demo
         </div>
         <div class="nav-links">
             <a href="#features">Features</a>
             <a href="/api/v1/status" target="_blank">System Status</a>
             <a href="/health" target="_blank">Health Check</a>
-            <button class="btn-primary">Get Started</button>
         </div>
     </nav>
 
     <main class="hero">
         <div class="hero-content">
-            <div class="badge">v1.0.0 Stable Release</div>
-            <h1>Secure your pipeline<br><span class="highlight">before it's too late.</span></h1>
-            <p>End-to-end DevSecOps integration. Automated vulnerability scanning, CodeQL analysis, and SBOM generation baked directly into your workflow.</p>
+            <div class="badge">Student demo project</div>
+            <h1>A small Flask app<br><span class="highlight">with a scanned pipeline.</span></h1>
+            <p>GitHub Actions tests this app, scans its code, dependencies, Terraform and Docker image, and generates an SBOM on every push to main.</p>
             
             <div class="cta-group">
-                <button class="btn-primary btn-large">Deploy Now</button>
-                <button class="btn-secondary btn-large">View Documentation</button>
+                <a class="btn-primary btn-large" href="https://github.com/VirenSawant07/flask-app-pipeline/actions">Pipeline runs</a>
+                <a class="btn-secondary btn-large" href="https://github.com/VirenSawant07/flask-app-pipeline#readme">Documentation</a>
             </div>
         </div>
 
@@ -47,12 +46,10 @@
                 <span class="dot green"></span>
             </div>
             <div class="terminal-body">
-                <p><span class="prompt">$</span> trivy image flask-devsecops-app:latest</p>
-                <p class="output success">✔ Vulnerabilities: 0 CRITICAL, 0 HIGH</p>
-                <p><span class="prompt">$</span> terraform apply</p>
-                <p class="output success">✔ Apply complete! Resources: 15 added.</p>
-                <p><span class="prompt">$</span> system status</p>
-                <p class="output success">✔ Environment: {{ environment | default('production') }}</p>
+                <p><span class="prompt">$</span> curl localhost:5000/health</p>
+                <p class="output success">{"status":"healthy"}</p>
+                <p><span class="prompt">$</span> curl localhost:5000/api/v1/status</p>
+                <p class="output success">{"environment":"{{ environment }}","service":"DevSecOps Flask App","version":"1.0.0"}</p>
             </div>
         </div>
     </main>
@@ -60,23 +57,23 @@
     <section id="features" class="features-section">
         <div class="glass-card feature-card">
             <div class="feature-icon">🛡️</div>
-            <h3>Shift-Left Security</h3>
-            <p>Identify vulnerabilities in dependencies and custom code directly in your pull requests using Bandit and CodeQL.</p>
+            <h3>Code Scanning</h3>
+            <p>Bandit and CodeQL check the Python code, and Trivy checks the dependencies, on every push to main and every pull request.</p>
         </div>
         <div class="glass-card feature-card">
             <div class="feature-icon">📦</div>
             <h3>SBOM Generation</h3>
-            <p>Maintain complete transparency of your supply chain. Generate CycloneDX artifacts on every successful build.</p>
+            <p>Each successful run attaches a CycloneDX list of everything inside the Docker image.</p>
         </div>
         <div class="glass-card feature-card">
             <div class="feature-icon">☁️</div>
             <h3>IaC Scanning</h3>
-            <p>Prevent misconfigurations from reaching production. Scan your Terraform files before AWS ECS provisioning.</p>
+            <p>Trivy checks the Terraform for AWS ECS Fargate. The infrastructure is not kept deployed.</p>
         </div>
     </section>
 
     <footer>
-        <p>&copy; 2026 ShieldCore Inc. Built with Python & Flask.</p>
+        <p>Demo project by Viren Sawant. Built with Python &amp; Flask.</p>
     </footer>
 </body>
 </html>
