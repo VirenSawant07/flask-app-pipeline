@@ -1,5 +1,9 @@
 name: DevSecOps CI/CD Pipeline
 
+# Every Trivy scan runs twice: once to report everything to the Security tab (never fails), and once
+# as a gate that fails the build on CRITICAL findings. They are separate because trivy-action ignores
+# the severity filter when it writes SARIF, so failing on that step would block on LOW findings too.
+
 on:
   push:
     branches: [ "main" ]
@@ -7,7 +11,7 @@ on:
     branches: [ "main" ]
 
 env:
-  PYTHON_VERSION: "3.11"
+  PYTHON_VERSION: "3.15"
   IMAGE_NAME: "flask-devsecops-app"
 
 jobs:
@@ -27,7 +31,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Lint with flake8
         run: |
@@ -44,6 +48,10 @@ jobs:
   sast-and-dependency-scan:
     needs: build-and-test
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -65,11 +73,29 @@ jobs:
         with:
           scan-type: 'fs'
           scan-ref: '.'
-          format: 'table'
+          scanners: 'vuln,secret'
+          format: 'sarif'
+          output: 'trivy-fs-results.sarif'
           exit-code: '0'
           ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
+
+      - name: Upload Trivy FS results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: 'trivy-fs-results.sarif'
+          category: 'trivy-fs'
+
+      - name: "Gate: fail on CRITICAL secrets and fixable CRITICAL CVEs"
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret'
+          ignore-unfixed: true
+          format: 'table'
+          severity: 'CRITICAL'
+          exit-code: '1'
 
   # Stage 3: SAST - GitHub CodeQL Analysis
   codeql-analysis:
@@ -85,12 +111,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: python
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:python"
 
@@ -117,6 +143,10 @@ jobs:
   # Stage 5: IaC Security Scan (Terraform)
   iac-scan:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -125,11 +155,26 @@ jobs:
         uses: aquasecurity/trivy-action@v0.35.0
         with:
           scan-type: 'config'
-          hide-progress: false
-          format: 'table'
-          exit-code: '0'
           scan-ref: './infra'
-          severity: 'CRITICAL,HIGH'
+          format: 'sarif'
+          output: 'trivy-iac-results.sarif'
+          exit-code: '0'
+
+      - name: Upload Trivy IaC results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: 'trivy-iac-results.sarif'
+          category: 'trivy-iac'
+
+      - name: "Gate: fail on CRITICAL Terraform misconfigurations"
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          scan-type: 'config'
+          scan-ref: './infra'
+          format: 'table'
+          severity: 'CRITICAL'
+          exit-code: '1'
 
   # Stage 6: Container Scan & SBOM Generation
   container-scan-and-sbom:
@@ -159,11 +204,9 @@ jobs:
           output: 'trivy-image-results.sarif'
           exit-code: '0'
           ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
 
       - name: Upload Trivy scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: 'trivy-image-results.sarif'
 
@@ -179,3 +222,12 @@ jobs:
         with:
           name: sbom
           path: bom.json
+
+      - name: "Gate: fail on fixable CRITICAL CVEs in the image"
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          image-ref: '${{ env.IMAGE_NAME }}:${{ github.sha }}'
+          ignore-unfixed: true
+          format: 'table'
+          severity: 'CRITICAL'
+          exit-code: '1'

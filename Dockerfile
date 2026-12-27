@@ -1,48 +1,26 @@
-# Stage 1: Build stage
-FROM python:3.11-slim as builder
-
-# Set working directory
-WORKDIR /app
-
-# Install build dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements and install
+# Stage 1: install the runtime dependencies into a virtualenv
+FROM python:3.15-slim AS build
+RUN python -m venv /opt/venv
 COPY requirements.txt .
-RUN pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -r requirements.txt
+RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt \
+    && /opt/venv/bin/pip uninstall -y pip
 
-# Stage 2: Final runtime stage
-FROM python:3.11-slim
-
-# Set environment variables
-ENV PYTHONDONTWRITEBYTECODE=1 \
+# Stage 2: runtime image with only the virtualenv and the app code
+FROM python:3.15-slim
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FLASK_ENV=production
 
-# Create a non-root user and group
-RUN groupadd -r appuser && useradd -r -g appuser appuser
+# pip is only needed at build time; removing it drops its bundled packages (and their CVEs)
+RUN python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.*/ensurepip \
+    && groupadd -r appuser && useradd -r -g appuser appuser
 
-# Set working directory
 WORKDIR /app
-
-# Copy wheels from builder and install
-COPY --from=builder /app/wheels /wheels
-COPY --from=builder /app/requirements.txt .
-RUN pip install --no-cache /wheels/*
-
-# Copy application code
+COPY --from=build /opt/venv /opt/venv
 COPY ./app ./app
 
-# Change ownership of the app directory
-RUN chown -R appuser:appuser /app
-
-# Switch to the non-root user
 USER appuser
-
-# Expose the application port
 EXPOSE 5000
-
-# Run Gunicorn
 CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "3", "--access-logfile", "-", "app.main:app"]
