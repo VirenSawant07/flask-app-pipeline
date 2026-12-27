@@ -2,14 +2,14 @@
 
 [![DevSecOps Pipeline](https://github.com/VirenSawant07/flask-app-pipeline/actions/workflows/devsecops-pipeline.yml/badge.svg)](https://github.com/VirenSawant07/flask-app-pipeline/actions/workflows/devsecops-pipeline.yml)
 
-This is a production-ready, security-hardened Python Flask web application complete with a 6-stage automated DevSecOps CI/CD pipeline and Infrastructure as Code (IaC) using AWS ECS Fargate and Terraform.
+A small Python Flask demo app with a 6-stage DevSecOps pipeline in GitHub Actions, a multi-stage non-root Docker image, and Terraform for AWS ECS Fargate.
 
 ## Project Structure
 
 ```
 ├── app/                      # Flask application code
 │   ├── templates/            # HTML frontend templates
-│   │   └── index.html        # Premium landing page
+│   │   └── index.html        # Landing page
 │   ├── static/               # Static assets
 │   │   └── css/style.css     # Vanilla CSS styling
 │   ├── __init__.py           # App initialization
@@ -23,7 +23,7 @@ This is a production-ready, security-hardened Python Flask web application compl
 │   └── outputs.tf            # Terraform outputs
 ├── .github/workflows/        # GitHub Actions CI/CD Pipeline
 │   └── devsecops-pipeline.yml# 6-stage DevSecOps pipeline
-├── Dockerfile                # Security-hardened Docker image build
+├── Dockerfile                # Multi-stage, non-root image build
 ├── requirements.txt          # Python dependencies
 └── README.md                 # Project documentation
 ```
@@ -50,7 +50,7 @@ This is a production-ready, security-hardened Python Flask web application compl
 
 3. Run the application locally:
    ```bash
-   python app/main.py
+   python -m app.main
    ```
    The app will be available at `http://localhost:5000`.
 
@@ -69,7 +69,7 @@ docker run -p 5000:5000 flask-devsecops-app
 
 ## Infrastructure
 
-The infrastructure for AWS ECS Fargate (ECR, ALB, security groups) is defined with Terraform in the `infra/` directory. The Terraform is validated and security-scanned in CI; I haven't kept it deployed, to avoid AWS costs.
+The infrastructure for AWS ECS Fargate (ECR, ALB, security groups) is defined with Terraform in the `infra/` directory. The Terraform is security-scanned by Trivy in CI. It is not kept deployed, to avoid AWS costs.
 
 To deploy:
 ```bash
@@ -83,7 +83,7 @@ terraform apply
 
 The GitHub Actions pipeline (`devsecops-pipeline.yml`) runs on push and pull requests to the `main` branch and consists of 6 stages:
 1. **Code Setup & Tests**: Lints code and runs unit tests.
-2. **SAST & Dependency Scan**: Uses Bandit and Trivy to scan for vulnerabilities.
+2. **SAST & Dependency Scan**: Runs Bandit on the Python code (any finding fails the job) and Trivy on the repository (report only).
 3. **GitHub CodeQL**: Runs CodeQL static analysis.
 4. **Docker Build**: Builds and saves the Docker image as an artifact.
 5. **IaC Scan**: Scans the Terraform code using Trivy.
@@ -100,10 +100,12 @@ flowchart LR
 
 ## ✅ Results
 - 6-stage pipeline runs in about **2 minutes** on every push and pull request to `main`
-- Code, dependencies, Terraform and the final image are all scanned; findings go to the GitHub **Security** tab, with a CycloneDX SBOM per run
+- Code, dependencies, Terraform and the final image are all scanned
+- CodeQL and image scan findings go to the GitHub **Security** tab; Bandit, dependency and Terraform findings are in the job logs
+- Each run attaches a CycloneDX SBOM (`sbom` artifact on the run's summary page)
 
 ## 🔒 Design decision
-Scans currently **report** findings (`exit-code: 0`) instead of failing the build. Next step: fail on `CRITICAL` issues in the container scan.
+Bandit **blocks** the build on any finding. Trivy scans currently only **report** (`exit-code: 0`). Next step: fail on `CRITICAL` issues in the container scan.
 
 ## 🔭 What's next
 - Fail the build on CRITICAL vulnerabilities
