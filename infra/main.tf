@@ -68,7 +68,7 @@ resource "aws_iam_role_policy_attachment" "ecs_task_execution_role_policy" {
 # Security Groups
 resource "aws_security_group" "alb_sg" {
   name        = "${var.app_name}-alb-sg"
-  description = "Allow inbound HTTP/HTTPS traffic"
+  description = "Allow inbound HTTP traffic"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
@@ -80,10 +80,11 @@ resource "aws_security_group" "alb_sg" {
   }
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    description = "To the app, inside the VPC only"
+    from_port   = 5000
+    to_port     = 5000
+    protocol    = "tcp"
+    cidr_blocks = [data.aws_vpc.default.cidr_block]
   }
 }
 
@@ -100,10 +101,14 @@ resource "aws_security_group" "ecs_sg" {
     security_groups = [aws_security_group.alb_sg.id]
   }
 
+  # The task has to reach ECR and CloudWatch over HTTPS, and their public IPs are not fixed.
+  # Accepted risk: any destination, but only on port 443. VPC endpoints would remove it, at a monthly cost.
+  #trivy:ignore:AWS-0104
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "HTTPS to AWS APIs (ECR, CloudWatch)"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 }
@@ -136,6 +141,9 @@ resource "aws_lb_target_group" "app" {
   }
 }
 
+# Accepted risk: plain HTTP. HTTPS needs a domain and an ACM certificate, which this demo does not have.
+# Before real use: add an HTTPS listener and make this one redirect to it.
+#trivy:ignore:AWS-0054
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = "80"
